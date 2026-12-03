@@ -613,6 +613,7 @@ function tileEl(app,cls=''){const t=el('div',{class:'tile '+cls,style:{'--c1':(a
 
 /* ============ app registry ============ */
 const SYSTEM={
+ rea:{name:'REA',icon:'⌕',c:['#0ea5e9','#1e293b'],desc:'Inspect any site: stack, security, endpoints — and browse through the Nova server.',w:1040,h:700,open:w=>appRea(w)},
  browser:{name:'Browser',icon:ART.browser||'🌐',c:['#1e3a8a','#0f172a'],desc:'Browse the web with tabs.',w:1000,h:680,open:(w,a)=>appBrowser(w,a)},
  files:{name:'File Manager',icon:ART.files||'📁',c:['#f59e0b','#f97316'],desc:'Manage your files.',w:780,h:500,open:(w,a)=>appFiles(w,a)},
  store:{name:'Appetite',icon:ART.store||'🛍️',c:['#ec4899','#8b5cf6'],desc:'Get more apps.',w:900,h:620,single:true,hidden:true,open:(w,a)=>{w.close();openApp('appetite',a)}}, // v9: hidden alias of 'appetite' (old pins/shortcuts/openApp('store'))
@@ -1155,7 +1156,7 @@ function appBrowser(win,arg){const tabs=[];let cur=null;const tabsE=el('div',{cl
  const offlinePage=u=>el('div',{class:'blocked'},el('div',{class:'big'},'✈️'),el('h2',{style:{margin:0}},'You\'re offline'),el('p',{},'Web browsing needs an internet connection. Everything else in Nova OS (apps, files, settings, games) keeps working without Wi-Fi.'),el('button',{class:'btn primary',onclick:()=>render(cur)},'⟳ Try again'),el('code',{class:'muted',style:{fontSize:'11px'}},u));
  const render=t=>{const u=t.hist[t.idx];t.view.innerHTML='';t.titleE.textContent=title(u);if(t===cur){addr.value=u==='about:start'?'':u;back.disabled=t.idx<=0;fwd.disabled=t.idx>=t.hist.length-1;star.textContent=cfg.bookmarks.some(b=>b.url===u)?'★':'☆'}
   if(u==='about:start')return t.view.append(startPage());if(u.startsWith('about:youtube')){if(!HELPER.on)return t.view.append(ytPage(u));const q=u.split('?q=')[1];t.hist[t.idx]=q?'https://www.youtube.com/results?search_query='+q:'https://www.youtube.com/';return render(t);}if(!navigator.onLine&&/^https?:/.test(u))return t.view.append(offlinePage(u));if(!HELPER.on&&isBlocked(u)&&t.force!==u)return t.view.append(blockedPage(u));
-  const fr=el('iframe',{src:u,sandbox:BROWSER_SANDBOX,allow:'fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-write; web-share',allowfullscreen:true,referrerpolicy:'no-referrer-when-downgrade'});
+  const fr=el('iframe',{src:(window.__novaProxyOn&&/^https?:/.test(u))?novaProxyURL(u):u,sandbox:BROWSER_SANDBOX,allow:'fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-write; web-share',allowfullscreen:true,referrerpolicy:'no-referrer-when-downgrade'});
   const hint=el('div',{class:'hint glass'},'Page blank or showing an error? The site may block embedding.',el('button',{class:'btn sm primary',onclick:()=>window.open(u,'_blank','noopener')},'↗ Open in real tab'),el('button',{class:'ibtn',style:{padding:'2px 6px'},onclick:()=>hint.remove()},'✕'));
   fr.onload=()=>{t.titleE.textContent=title(u);setTimeout(()=>hint.remove(),7000)};t.view.append(fr);let known=false;try{known=isEmbedURL(new URL(u))}catch(e){}if(!HELPER.on&&!known)t.view.append(hint);};
  const nav=(input,t=cur)=>{const u=rewriteURL(normURL(input));t.hist=t.hist.slice(0,t.idx+1);t.hist.push(u);t.idx++;render(t);};
@@ -1164,13 +1165,112 @@ function appBrowser(win,arg){const tabs=[];let cur=null;const tabsE=el('div',{cl
  const newTab=u=>{const t={hist:[],idx:-1,view:el('div',{class:'bview'}),titleE:el('span',{class:'t'},'New Tab')};t.tabE=el('div',{class:'tab',onclick:()=>select(t),onauxclick:e=>e.button===1&&closeTab(t)},'🌐',t.titleE,el('span',{class:'tx',onclick:e=>{e.stopPropagation();closeTab(t)}},'✕'));
   tabsE.insertBefore(t.tabE,plus);views.append(t.view);tabs.push(t);cur=t;t.hist=[rewriteURL(normURL(u||(cfg.browserHome==='start'?'about:start':cfg.browserHome)))];t.idx=0;select(t);return t;};
  const plus=el('div',{class:'tab',title:'New tab',onclick:()=>newTab()},'＋');tabsE.append(plus);
- back.onclick=()=>{if(cur.idx>0){cur.idx--;render(cur)}};fwd.onclick=()=>{if(cur.idx<cur.hist.length-1){cur.idx++;render(cur)}};rel.onclick=()=>render(cur);home.onclick=()=>nav(cfg.browserHome==='start'?'about:start':cfg.browserHome);
+ back.onclick=()=>{if(cur.idx>0){cur.idx--;render(cur)}};fwd.onclick=()=>{if(cur.idx<cur.hist.length-1){cur.idx++;render(cur)}};rel.onclick=()=>render(cur);const srv=el('button',{class:'ibtn',title:'Load this page through the Nova server (works for sites that block embedding)'},'☁');srv.onclick=()=>{window.__novaProxyOn=!window.__novaProxyOn;srv.style.color=window.__novaProxyOn?'#54d18a':'';toast(window.__novaProxyOn?'Nova server route: on':'Nova server route: off','☁');render(cur)};home.onclick=()=>nav(cfg.browserHome==='start'?'about:start':cfg.browserHome);
  ext.onclick=()=>{const u=cur.hist[cur.idx];if(/^https?:/.test(u))window.open(u,'_blank','noopener');else toast('Nothing to open – this is the built-in start page','ℹ️')};
  star.onclick=()=>{const u=cur.hist[cur.idx];if(u==='about:start')return;const i=cfg.bookmarks.findIndex(b=>b.url===u);if(i>=0)cfg.bookmarks.splice(i,1);else cfg.bookmarks.push({url:u,title:title(u)});saveCfg();drawBm();render(cur)};
  addr.onkeydown=e=>{if(e.key==='Enter'){nav(addr.value);addr.blur()}};addr.onfocus=()=>addr.select();
  win.body.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='t'){e.preventDefault();newTab()}if(e.ctrlKey&&e.key==='w'){e.preventDefault();closeTab(cur)}if(e.ctrlKey&&e.key==='l'){e.preventDefault();addr.focus()}});
  win.on('online',()=>render(cur));win.on('helper',()=>{showHelper();tabs.forEach(t=>{t.view.querySelectorAll('.hint').forEach(h=>h.remove());if(t.view.querySelector('.blocked'))render(t)})});showHelper();
- win.body.append(tabsE,el('div',{class:'bar',style:{gap:'2px'}},back,fwd,rel,home,addr,helperE,star,ext),bmBar,views);drawBm();newTab(arg&&arg.url);win.arg=a=>newTab(a&&a.url);}
+ win.body.append(tabsE,el('div',{class:'bar',style:{gap:'2px'}},back,fwd,rel,srv,home,addr,helperE,star,ext),bmBar,views);drawBm();newTab(arg&&arg.url);win.arg=a=>newTab(a&&a.url);}
+
+
+/* ============ Nova REA: inspect anything, through the Nova cloud ============ */
+const NOVA_API_DEFAULT='https://nova-api-jjth.onrender.com';
+function novaApiBase(){try{return (localStorage.getItem('nova.apiBase')||NOVA_API_DEFAULT).replace(/\/+$/,'')}catch(e){return NOVA_API_DEFAULT}}
+window.__novaProxy=novaProxyURL;
+function novaProxyURL(u){return novaApiBase()+'/api/proxy?url='+encodeURIComponent(u)}
+
+function appRea(win){
+ const card=(...kids)=>el('div',{style:{background:'#111a33',border:'1px solid #1e2a4a',borderRadius:'10px',padding:'12px',marginBottom:'10px'}},...kids);
+ const h=(t,sub)=>el('div',{style:{marginBottom:'6px'}},el('div',{style:{fontSize:'12px',letterSpacing:'.08em',textTransform:'uppercase',color:'#7f8db3'}},t),sub?el('div',{style:{fontSize:'11px',color:'#5d6889'}},sub):null);
+ const kv=(k,v)=>el('div',{style:{display:'flex',gap:'8px',fontSize:'12.5px',padding:'3px 0',borderBottom:'1px solid #16203a'}},el('span',{style:{width:'120px',color:'#8b98bd',flex:'none'}},k),el('span',{style:{wordBreak:'break-word'}},String(v==null?'—':v)));
+ const chip=t=>el('span',{style:{display:'inline-block',padding:'3px 9px',margin:'0 6px 6px 0',borderRadius:'999px',background:'#16224a',border:'1px solid #26356a',fontSize:'12px'}},t);
+ const a=(href,text)=>el('a',{href,target:'_blank',rel:'noopener',style:{color:'#7cc4ff',wordBreak:'break-all',display:'block',fontSize:'12px',padding:'2px 0'}},text||href);
+
+ const root=el('div',{style:{display:'flex',flexDirection:'column',height:'100%',background:'#0b1020',color:'#e6e9f2',fontFamily:'ui-sans-serif,system-ui,sans-serif'}});
+ const input=el('input',{class:'addr',placeholder:'https://example.com',style:{flex:'1',minWidth:'140px'}});
+ const go=el('button',{class:'btn primary'},'Inspect');
+ const browse=el('button',{class:'btn'},'Browse via Nova');
+ const status=el('span',{style:{fontSize:'11px',color:'#8b98bd',whiteSpace:'nowrap'}},'server…');
+ const bar=el('div',{style:{display:'flex',gap:'8px',padding:'10px',alignItems:'center',borderBottom:'1px solid #1e2740',background:'#0f1730',flexWrap:'wrap'}},input,go,browse,status);
+ const out=el('div',{style:{flex:'1',overflow:'auto',padding:'14px'}},el('div',{style:{color:'#8b98bd',fontSize:'13px'}},'Enter an address to inspect its identity, stack, security headers, assets and API endpoints. Nothing is executed and nothing is uploaded.'));
+ root.append(bar,out);
+
+ async function health(){
+  try{const t=Date.now();const r=await fetch(novaApiBase()+'/health',{cache:'no-store'});const j=await r.json();status.textContent='● '+j.service+' '+(j.version||'')+' · '+(Date.now()-t)+'ms';status.style.color='#54d18a';}
+  catch(e){status.textContent='● server offline';status.style.color='#ff7b7b';}
+ }
+
+ function gradeColor(g){return g==='A'?'#54d18a':g==='B'?'#b7d85a':g==='C'?'#f0c75e':g==='D'?'#f59e0b':'#ff6b6b'}
+
+ function showBrowse(u){
+  out.innerHTML='';
+  const frame=el('iframe',{src:novaProxyURL(u),style:{width:'100%',height:'100%',border:'0',borderRadius:'10px',background:'#fff'},allow:'fullscreen; clipboard-write'});
+  const head=el('div',{style:{display:'flex',gap:'8px',alignItems:'center',marginBottom:'8px',flexWrap:'wrap'}},el('span',{style:{fontSize:'12px',color:'#8b98bd',flex:'1'}},'Served through nova-api · '+novaApiBase()),el('button',{class:'btn sm',onclick:()=>openApp('browser',{url:u})},'Open in Browser'),el('button',{class:'btn sm',onclick:()=>showReport(u)},'Back to report'));
+  out.append(head,el('div',{style:{height:'calc(100% - 44px)'}},frame));
+ }
+
+ async function showReport(u){
+  out.innerHTML='';
+  const wait=el('div',{style:{color:'#8b98bd',fontSize:'13px'}},'Inspecting '+u+' …');out.append(wait);
+  let d;
+  try{const r=await fetch(novaApiBase()+'/api/inspect?url='+encodeURIComponent(u),{cache:'no-store'});d=await r.json();}
+  catch(e){wait.textContent='Could not reach the Nova server: '+e.message;wait.style.color='#ff7b7b';return;}
+  out.innerHTML='';
+  if(!d.ok){out.append(card(h('Failed'),el('div',{style:{color:'#ff9a9a',fontSize:'13px'}},d.error||'Unknown error')));return;}
+
+  out.append(card(
+   h('Identity'),
+   el('div',{style:{fontSize:'20px',fontWeight:'700',margin:'2px 0 8px'}},d.page.title||d.finalUrl),
+   kv('Final URL',a(d.finalUrl)),
+   kv('Status',d.status+' · '+d.contentType),
+   kv('Server',d.server.server||'—'),
+   kv('Powered by',d.server.poweredBy||'—'),
+   kv('Response',(d.bytes/1024).toFixed(1)+' KB · TTFB '+d.timing.ttfbMs+' ms · total '+d.timing.totalMs+' ms'),
+   kv('Language',d.page.lang||'—'),
+   d.page.description?el('div',{style:{fontSize:'12.5px',color:'#a9b4d0',marginTop:'6px'}},d.page.description):null
+  ));
+
+  out.append(card(h('Detected stack','fingerprints, not proof'),
+   d.tech.length?el('div',{},d.tech.map(t=>chip(t.name+'  ·  '+t.tag))):el('div',{style:{fontSize:'13px',color:'#8b98bd'}},'No known fingerprints.')));
+
+  out.append(card(h('Security posture','missing headers are the actionable part'),
+   el('div',{style:{display:'flex',alignItems:'center',gap:'14px',marginBottom:'8px'}},
+    el('div',{style:{fontSize:'34px',fontWeight:'800',color:gradeColor(d.security.grade)}},d.security.grade),
+    el('div',{style:{fontSize:'12.5px',color:'#a9b4d0'}},d.security.present.length+' of '+(d.security.present.length+d.security.missing.length)+' headers present'+(d.security.mixedContent?' · mixed content found':'')),
+    el('button',{class:'btn sm',style:{marginLeft:'auto'},onclick:()=>openApp('browser',{url:d.finalUrl})},'Open site')),
+   d.security.missing.length?el('div',{},el('div',{style:{fontSize:'11px',color:'#7f8db3',margin:'4px 0'}},'MISSING'),d.security.missing.map(m=>el('div',{style:{fontSize:'12.5px',padding:'2px 0'}},el('b',{},m.header),' — ',el('span',{style:{color:'#8b98bd'}},m.why)))):null
+  ));
+
+  out.append(card(h('Assets'),
+   kv('Scripts',d.assets.counts.scripts+' · styles '+d.assets.counts.styles+' · images '+d.assets.counts.images),
+   kv('Links',d.assets.counts.links+' · forms '+d.assets.counts.forms+' · iframes '+d.assets.counts.iframes),
+   kv('Manifest',d.pwa.manifest?a(d.pwa.manifest):'—'),
+   kv('Service worker',d.pwa.serviceWorker?'registered in page script':'not seen')
+  ));
+
+  if(d.endpoints.length)out.append(card(h('Endpoints found in scripts','strings matching api / graphql / auth'),el('div',{},d.endpoints.map(e=>a(/#/.test(e)?d.finalUrl:e,e)))));
+
+  if(d.forms.length)out.append(card(h('Forms'),el('div',{},d.forms.map(f=>kv(f.method,f.action)))));
+
+  if(d.assets.scripts.length)out.append(card(h('Script URLs'),el('div',{},d.assets.scripts.slice(0,15).map(s=>a(s)))));
+
+  out.append(el('div',{style:{display:'flex',gap:'8px',marginTop:'4px',flexWrap:'wrap'}},
+   el('button',{class:'btn sm',onclick:()=>navigator.clipboard&&navigator.clipboard.writeText(JSON.stringify(d,null,2)).then(()=>toast('Report JSON copied','✓'),()=>toast('Copy blocked','!'))},'Copy JSON'),
+   el('button',{class:'btn sm',onclick:()=>{const b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});const a2=el('a',{href:URL.createObjectURL(b),download:'nova-rea-'+Date.now()+'.json'});a2.click();}},'Export JSON'),
+   d.tech.length?el('span',{style:{fontSize:'11px',color:'#5d6889',alignSelf:'center'}},'Static analysis only'):null
+  ));
+  out.scrollTop=0;
+ }
+
+ function run(u){u=(u||'').trim();if(!u)return input.focus();let x;try{x=new URL(/^https?:\/\//i.test(u)?u:'https://'+u)}catch(e){return toast('That is not a valid address','!')}input.value=x.href;showReport(x.href);}
+ go.onclick=()=>run(input.value);
+ input.onkeydown=e=>{if(e.key==='Enter')run(input.value)};
+ browse.onclick=()=>{const u=(input.value||'').trim();if(!u)return input.focus();let x;try{x=new URL(/^https?:\/\//i.test(u)?u:'https://'+u)}catch(e){return toast('That is not a valid address','!')}input.value=x.href;showBrowse(x.href)};
+ win.body.append(root);
+ health();
+ input.focus();
+}
 
 /* ============ App Store ============
    The App Store icon opens Appetite, the one store (Featured / Official / Community). Its Official tab is fed by
