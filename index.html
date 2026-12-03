@@ -1196,9 +1196,10 @@ function appRea(win){
  const out=el('div',{style:{flex:'1',overflow:'auto',padding:'14px'}},el('div',{style:{color:'#8b98bd',fontSize:'13px'}},'Enter an address to inspect its identity, stack, security headers, assets and API endpoints. Nothing is executed and nothing is uploaded.'));
  root.append(bar,out);
 
- async function health(){
+ async function health(tryNo){
+  tryNo=tryNo||1;
   try{const t=Date.now();const r=await fetch(novaApiBase()+'/health',{cache:'no-store'});const j=await r.json();status.textContent='● '+j.service+' '+(j.version||'')+' · '+(Date.now()-t)+'ms';status.style.color='#54d18a';}
-  catch(e){status.textContent='● server offline';status.style.color='#ff7b7b';}
+  catch(e){if(tryNo<4){status.textContent='● waking the server…';status.style.color='#f0c75e';setTimeout(()=>health(tryNo+1),4000);}else{status.textContent='● server offline';status.style.color='#ff7b7b';}}
  }
 
  function gradeColor(g){return g==='A'?'#54d18a':g==='B'?'#b7d85a':g==='C'?'#f0c75e':g==='D'?'#f59e0b':'#ff6b6b'}
@@ -1214,8 +1215,10 @@ function appRea(win){
   out.innerHTML='';
   const wait=el('div',{style:{color:'#8b98bd',fontSize:'13px'}},'Inspecting '+u+' …');out.append(wait);
   let d;
-  try{const r=await fetch(novaApiBase()+'/api/inspect?url='+encodeURIComponent(u),{cache:'no-store'});d=await r.json();}
-  catch(e){wait.textContent='Could not reach the Nova server: '+e.message;wait.style.color='#ff7b7b';return;}
+  for(let attempt=1;attempt<=2;attempt++){
+   try{const r=await fetch(novaApiBase()+'/api/inspect?url='+encodeURIComponent(u),{cache:'no-store'});d=await r.json();break;}
+   catch(e){if(attempt===2){wait.textContent='Could not reach the Nova server: '+e.message;wait.style.color='#ff7b7b';return;}wait.textContent='Waking the Nova server (free tier sleeps when idle)…';}
+  }
   out.innerHTML='';
   if(!d.ok){out.append(card(h('Failed'),el('div',{style:{color:'#ff9a9a',fontSize:'13px'}},d.error||'Unknown error')));return;}
 
