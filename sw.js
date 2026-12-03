@@ -3,7 +3,7 @@
  * (index.html, manifest, icons, vendor, or this script's precache list).
  * All asset URLs are relative so the worker works at both "/" and "/nova-os/".
  */
-const CACHE_NAME = 'nova-os-offline-v2';
+const CACHE_NAME = 'nova-os-offline-v3';
 const CACHE_PREFIX = 'nova-os-offline-';
 const PRECACHE = [
   './',
