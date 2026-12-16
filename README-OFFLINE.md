@@ -4,6 +4,14 @@ This folder is a copy of Nova OS set up as an installable Progressive Web App. T
 
 The shell, built-in local apps, virtual filesystem, and settings work without a network connection after the first load. Live web content and the cloud account backend do not.
 
+## Windows-inspired workspace features
+
+Nova includes half-screen, two-thirds, and corner Snap layouts; virtual desktops with move-window controls; a configurable Focus timer; soft/high-contrast themes; and optional Clipboard History, and a camera permission toggle for direct websites. The clipboard collector is off until enabled, keeps up to 25 text entries in this browser's local storage, and ignores form fields. Camera is off by default; enabling it lets direct, secure websites request it through the browser's normal permission prompt. Pages routed through the Mac proxy cannot request camera access.
+
+Browser Studio (Start → Browser Studio, or Settings → Browser) lets you edit the Browser start page's HTML, CSS, and JavaScript, preview it, then apply or reset it. The preview and custom start page run in a sandboxed iframe without same-origin access to Nova's storage. Export/import let you back up or move your page code. Official YouTube and TikTok video player URLs open directly inside Nova; full feeds can reject proxy requests, and the Browser shows that response instead of treating it as a disconnected Mac server. Advanced Settings also accepts custom CSS for the Nova desktop.
+
+These patterns were informed by Microsoft's documentation for [Snap layouts](https://support.microsoft.com/en-us/windows/experience/snap-your-windows), [virtual desktops and task view](https://support.microsoft.com/en-us/accessibility/windows/keyboard-shortcuts-in-windows), [Focus sessions](https://support.microsoft.com/en-us/windows/experience/focus-stay-on-task-without-distractions-in-windows), [Clipboard History](https://support.microsoft.com/en-gb/windows/apps/using-the-clipboard), [Windows Widgets](https://support.microsoft.com/en-us/windows/experience/personalization/stay-up-to-date-with-widgets-in-windows), and [color contrast themes](https://support.microsoft.com/en-us/accessibility/windows/change-color-contrast-in-windows).
+
 ## Files
 
 | File | Role |
@@ -27,7 +35,7 @@ Do not move or rename files independently. They must be served together from the
 
 1. Serve this entire directory over **HTTPS**. Service workers and “Add to Home Screen” / standalone display will not work on `file://`, and iOS Safari requires HTTPS (localhost is allowed only for development).
 2. Keep the directory structure intact. The service worker can only cache and control pages under its scope, which is this folder (`./`).
-3. After you change `index.html`, icons, the manifest, the vendored library, or the worker itself, **bump the cache version** in `sw.js` (`CACHE_NAME`, currently `nova-os-offline-v2`). If you skip this, browsers will keep serving the old cached shell.
+3. After you change `index.html`, icons, the manifest, the vendored library, or the worker itself, **bump the cache version** in `sw.js` (`CACHE_NAME`, currently `nova-os-offline-v9`). If you skip this, browsers will keep serving the old cached shell.
 4. GitHub Pages: publish this folder as the `/nova-os/` site (or as a `nova-os` directory in the Pages repo). Visit `https://<user>.github.io/nova-os/`.
 5. Render / Netlify / Cloudflare: publish this folder as a static site at the root. No build command is required.
 
@@ -40,7 +48,7 @@ Do not move or rename files independently. They must be served together from the
 
 ## Using it offline
 
-On first load the service worker precaches `index.html`, the manifest, the icons, and `vendor/supabase-js.mjs`. Later same-origin requests are **cache-first**, with a network fallback. If a navigation is offline and uncached, the worker falls back to the cached `index.html`.
+On first load the service worker precaches `index.html`, the manifest, the icons, and `vendor/supabase-js.mjs`. The app shell is **network-first**, so a new version appears on the next online visit; if the server is offline, the worker falls back to its cached `index.html`. Other precached same-origin assets are cache-first.
 
 `?guest` still opens guest mode. A previously chosen guest/account session stays in IndexedDB / localStorage on the device.
 
@@ -58,6 +66,6 @@ Local apps such as File Manager, Settings, Notepad, Calculator, Paint, Code Runn
 ## Updating
 
 1. Edit the files in this folder.
-2. Change `CACHE_NAME` in `sw.js` (for example `nova-os-offline-v2`).
+2. Change `CACHE_NAME` in `sw.js` (for example `nova-os-offline-v9`).
 3. Redeploy the whole directory.
 4. Clients pick up the new worker on the next online visit; `skipWaiting` and `clients.claim` activate it immediately, and the old cache is deleted.

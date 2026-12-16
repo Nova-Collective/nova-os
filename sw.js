@@ -3,7 +3,7 @@
  * (index.html, manifest, icons, vendor, or this script's precache list).
  * All asset URLs are relative so the worker works at both "/" and "/nova-os/".
  */
-const CACHE_NAME = 'nova-os-offline-v3';
+const CACHE_NAME = 'nova-os-offline-v9';
 const CACHE_PREFIX = 'nova-os-offline-';
 const PRECACHE = [
   './',
@@ -63,10 +63,20 @@ self.addEventListener('fetch', (event) => {
   url.hash = '';
   const isRootNav = request.mode === 'navigate' &&
     (url.href === SCOPE || url.href === new URL('index.html', SCOPE).href);
+  const isAppShell = isRootNav || url.href === new URL('index.html', SCOPE).href;
   if (!OWN.has(url.href) && !isRootNav) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
+    if (isAppShell) {
+      try {
+        const response = await fetch(request, { cache: 'no-store' });
+        if (response && response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch (err) {
+        return (await cache.match(request, { ignoreSearch: true })) || (await cache.match('index.html')) || (await cache.match('./'));
+      }
+    }
     const cached = await cache.match(request, { ignoreSearch: true });
     if (cached) return cached;
     try {
